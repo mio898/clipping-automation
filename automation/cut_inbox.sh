@@ -44,7 +44,18 @@ for f in eingang/in_arbeit/momente_*.jsonl; do
     url=$(jq -r '.vod_url // ""' <<<"$line"); s=$(jq -r '.start_s' <<<"$line"); e=$(jq -r '.end_s' <<<"$line")
     lang=$(jq -r '.language // "de"' <<<"$line"); [ "$lang" = en ] || lang=de
     if [[ "$url" =~ ^https://(www\.)?twitch\.tv/videos/[0-9]+$ ]]; then
-      bash "$STUDIO/tools/prep.sh" "$id" "$url" "$s" "$e" "$lang" </dev/null
+      # Von der Box vorbereitetes Material (<id>.raw.mp4 + <id>.cam.tar mit geschärfter Cam, facecam.json, offset.txt) übernehmen – dann lädt/schärft der Mac nichts (prep.sh überspringt den Download, wenn raw.mp4 da ist)
+      VR="eingang/vorbereitet/$id.raw.mp4"; VC="eingang/vorbereitet/$id.cam.tar"; AD="$HOME/Clipping/arbeit/$id"
+      if [ -s "$VR" ] && [ -s "$VC" ] && [ ! -s "$AD/raw.mp4" ]; then
+        mkdir -p "$AD"
+        if tar -tf "$VC" >/dev/null 2>&1 </dev/null && tar -xf "$VC" -C "$AD" </dev/null && cp "$VR" "$AD/raw.tmp" </dev/null && mv "$AD/raw.tmp" "$AD/raw.mp4"; then
+          say "📦 $id: Material von der Box übernommen"; mkdir -p eingang/vorbereitet/erledigt; mv "$VR" "$VC" eingang/vorbereitet/erledigt/ 2>/dev/null
+        else rm -f "$AD/raw.tmp" "$AD/raw.mp4" "$AD/cam_up_vorb.mp4" "$AD/facecam.json"; say "⚠️ $id: Box-Paket defekt – lade selbst"; fi
+      fi
+      # Zeitlimit 20 Min (2026-11-25): ein eingefrorener Download hat die Automatik 2 Tage blockiert
+      perl -e '$SIG{ALRM}=sub{kill "TERM",-$$; exit 124}; setpgrp(0,0); alarm shift; system @ARGV; exit($?>>8)' 1200 \
+        bash "$STUDIO/tools/prep.sh" "$id" "$url" "$s" "$e" "$lang" </dev/null
+      if [ ! -s "$HOME/Clipping/arbeit/$id/raw.mp4" ]; then echo "$id" >> "$FEHL"; offen=1; say "❌ $id Download hing oder scheiterte – übersprungen"; continue; fi
       [ -d "$STUDIO/whisper.cpp" ] && [ ! -s "$HOME/Clipping/arbeit/$id/captions.json" ] && node "$STUDIO/transcribe.mjs" "$HOME/Clipping/arbeit/$id" "$lang" </dev/null >/dev/null
       # Wortgenaue Zeiten per Forced Alignment (WhisperX) – Grundlage für Untertitel
       [ -s "$HOME/Clipping/arbeit/$id/captions_aligned.json" ] || "$HOME/Clipping/tools/whisperx-venv/bin/python" "$STUDIO/tools/transcribe_aligned.py" "$HOME/Clipping/arbeit/$id" "$lang" </dev/null >/dev/null 2>&1
