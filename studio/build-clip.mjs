@@ -64,7 +64,8 @@ const flashes = spec.flashes.map((f) => { const a = toClip(f.at); return a !== n
 const punches = spec.punches.map((p) => { const s = span(p); return s && {fromSeconds: s[0], toSeconds: s[1], target: p.target, scale: p.scale}; }).filter(Boolean);
 const grades = spec.grades.map((g) => { const a = toClip(g.at); return a !== null && {fromSeconds: a, style: g.style}; }).filter(Boolean);
 const sfx = [
-  ...spec.sfx.map((x) => ({file: `sfx/${x.file}.wav`, atSeconds: toClip(x.at), volume: x.vol ?? 0.6})),
+  // Lautstärke-Ausgleich je Sound-Datei (Mio 2026-11-25: Vineboom am Ende oft zu laut – die Datei ist ~20 dB lauter als die anderen)
+  ...spec.sfx.map((x) => ({file: `sfx/${x.file}.wav`, atSeconds: toClip(x.at), volume: Math.min(1, (x.vol ?? 0.6) * ({px_vineboom: 0.22}[x.file] ?? 1))})),
   // Pop bei jedem Label-Wechsel, Whoosh an jedem Jump-Cut
   // Automatische Pops/Whooshs nur noch mit --auto-sounds (Mio 2026-11-19: zu repetitiv/aufdringlich)
   ...(!process.argv.includes('--auto-sounds') ? [] : [
@@ -83,7 +84,9 @@ if (spec.facecam && !process.argv.includes('--ohne-upscale') && !process.env.OHN
   execFileSync('node', [path.resolve('tools/upscale-cam.mjs'), work], {stdio: 'inherit'});
   const camLink = path.join(pubDir, `${id}_cam.mp4`);
   fs.rmSync(camLink, {force: true}); try { fs.linkSync(path.join(work, 'cam_up.mp4'), camLink); } catch { fs.copyFileSync(path.join(work, 'cam_up.mp4'), camLink); }
-  facecamVideo = {src: `arbeit/${id}_cam.mp4`, width: spec.facecam.w * 4, height: spec.facecam.h * 4};
+  // echte Größe lesen (Schärf-Faktor ist seit 2026-11-25 je nach Cam-Größe 2, 3 oder 4)
+  const [cw, ch] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(work, 'cam_up.mp4')]).toString().trim().split(',').map(Number);
+  facecamVideo = {src: `arbeit/${id}_cam.mp4`, width: cw, height: ch};
 }
 
 // Variante A: gesprochener Hook (spec.intro = {audio: "intro.mp3" im Arbeitsordner, text}) – Länge aus der Audiodatei
