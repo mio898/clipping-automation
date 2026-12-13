@@ -28,6 +28,7 @@ export function schnittBlock(spec, props) {
   return [
     'SCHNITT:',
     `variante: ${spec.variante ?? 'B'}${spec.intro ? ' (Voice-Intro: "' + spec.intro.text + '")' : ''}`,
+    `clip_art: ${spec.clip_art ?? '❓ nicht gesetzt'}${(spec.traurig ?? []).length ? ' + Traurig-Moment' : ''}`,
     `hook_typ: ${hook}`,
     `pointe_sekunde: ${pointe}`,
     `soundeffekte: ${sfx.length ? sfx.join(', ') : 'keine'} (name@sekunde; pop = Label-Wechsel, whoosh = Jump-Cut)`,
