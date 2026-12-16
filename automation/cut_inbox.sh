@@ -4,6 +4,8 @@
 # Postet nie etwas.
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
 AUTO="$HOME/Clipping/automation"; STUDIO="$HOME/Clipping/studio"
+# Langlebiger Login (1 Jahr) für den unbeaufsichtigten Betrieb – Mio legt ihn mit token_einrichten.sh an (2026-12-15)
+[ -s "$HOME/.config/clipping/claude_token" ] && export CLAUDE_CODE_OAUTH_TOKEN="$(cat "$HOME/.config/clipping/claude_token")"
 
 CLIP="${CLIP_OVERRIDE:-$(find "$HOME/Library/CloudStorage" -maxdepth 3 -type d -name Clipping \( -path '*Meine Ablage*' -o -path '*My Drive*' \) 2>/dev/null | head -1)}"
 if [ -z "$CLIP" ] || [ ! -d "$CLIP/eingang" ]; then
@@ -109,6 +111,9 @@ for f in eingang/in_arbeit/momente_*.jsonl; do
     if [ -n "$FM" ]; then say "✅ $id fertig – $(echo "$antwort" | tail -3 | tr '\n' ' ')"; [ -n "${NACH_CLIP:-}" ] && bash "$NACH_CLIP" "$id"
     elif [ -e "abgelehnt/$id.txt" ]; then say "🛑 $id Notbremse: $(head -1 "abgelehnt/$id.txt")"
     elif [ -n "$LIMIT" ]; then offen=1; say "⏸️ $id: Claude-Nutzungslimit – Moment bleibt offen und wird nach der Pause neu geschnitten (kein Fehlversuch)"
+    elif echo "$antwort" | grep -q "Failed to authenticate\|Invalid bearer token\|OAuth token has expired"; then
+      # Login abgelaufen (2026-12-15): kein Fehlversuch zählen, Moment bleibt offen, Lauf sofort beenden
+      say "🔑 Claude-Login abgelaufen – nichts geschnitten. Mio: ~/Clipping/automation/token_einrichten.sh ausführen"; exit 0
     else echo "$id" >> "$FEHL"; offen=1; say "❌ $id kein Clip entstanden${ABBRUCH:+ ($ABBRUCH)} – $(echo "$antwort" | tail -2 | tr '\n' ' ')"; fi
   done 3< "$f"
   # Fertig, wenn nichts mehr offen ist (Fehlversuche werden beim nächsten Durchgang noch einmal probiert)
